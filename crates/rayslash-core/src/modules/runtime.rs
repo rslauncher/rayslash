@@ -26,7 +26,9 @@ use super::{
 
 const HOST_PROTOCOL: u32 = 1;
 const HOST_TIMEOUT: Duration = Duration::from_secs(5);
-const NETWORK_HOST_TIMEOUT: Duration = Duration::from_secs(10);
+// The host allows a single HTTP request up to 10 seconds. Leave time for it
+// to return an error to the guest and for the guest to emit a cached result.
+const NETWORK_HOST_TIMEOUT: Duration = Duration::from_secs(11);
 const HOST_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_HOST_OUTPUT: u64 = 2 * 1024 * 1024;
 const AOT_FORMAT: &str = "wasmtime44-component-fuel-v1";
@@ -578,28 +580,29 @@ fn compact_conversion_amount(value: &str) -> bool {
 }
 
 fn currency_hint(query: &str) -> bool {
-    let words = query.split_whitespace().collect::<Vec<_>>();
-    match words.as_slice() {
-        [amount, from, connector, to] => {
-            amount.replace(',', "").parse::<f64>().is_ok()
-                && connector.eq_ignore_ascii_case("to")
-                && [*from, *to].iter().all(|word| currency_code(word))
-        }
-        [amount_and_from, connector, to] => {
-            compact_currency_amount(amount_and_from)
-                && connector.eq_ignore_ascii_case("to")
-                && currency_code(to)
+    let Some((head, quote)) = query.trim_end().rsplit_once(char::is_whitespace) else {
+        return false;
+    };
+    let Some((head, connector)) = head.trim_end().rsplit_once(char::is_whitespace) else {
+        return false;
+    };
+    let head = head.trim_end();
+    let Some((expression, base)) = head.split_at_checked(head.len().saturating_sub(3)) else {
+        return false;
+    };
+    if !connector.eq_ignore_ascii_case("to") || !currency_code(base) || !currency_code(quote) {
+        return false;
+    }
+    // Currency validates and evaluates the expression. Avoid starting it for
+    // ordinary search text that merely ends in three letters.
+    let mut chars = expression.chars().rev();
+    match chars.next() {
+        Some(ch) if ch.is_whitespace() || matches!(ch, '0'..='9' | '.' | ')' | '%') => true,
+        Some('k' | 'K' | 'm' | 'M' | 'b' | 'B' | 't' | 'T') => {
+            chars.next().is_some_and(|ch| ch.is_ascii_digit())
         }
         _ => false,
     }
-}
-
-fn compact_currency_amount(value: &str) -> bool {
-    value.char_indices().any(|(index, _)| {
-        index > 0
-            && currency_code(&value[index..])
-            && value[..index].replace(',', "").parse::<f64>().is_ok()
-    })
 }
 
 fn currency_code(value: &str) -> bool {
@@ -735,7 +738,9 @@ fn query_wasm_module(
             .send(job)
             .map_err(|_| "module host stopped unexpectedly".to_owned())?;
     }
-    match receiver.recv_timeout(timeout + Duration::from_millis(250)) {
+    // Cold workers may have to compile a component and start the host before
+    // the per-query deadline begins.
+    match receiver.recv_timeout(HOST_TIMEOUT + timeout + Duration::from_millis(250)) {
         Ok(response) => response,
         Err(_) => {
             remove_host(&key);
@@ -1361,9 +1366,6 @@ mod routing_tests {
         assert!(conversion_hint("10 km to mi"));
         assert!(conversion_hint("10f to c"));
         assert!(conversion_hint("-40fahrenheit to celsius"));
-        assert!(currency_hint("25 BRL to USD"));
-        assert!(currency_hint("10usd to brl"));
-        assert!(currency_hint("1,250.50EUR to USD"));
         assert!(timer_hint("timer 5m tea"));
         assert!(timer_hint("remind me in 30 to feed the cat"));
         assert!(timer_hint("reb"));
@@ -1373,6 +1375,35 @@ mod routing_tests {
         assert!(timer_hint("log out"));
         assert!(timer_hint("shut down"));
         assert!(starts_with_ascii("TIME IN Tokyo", "time in "));
+    }
+
+    #[test]
+    fn currency_routing_accepts_amount_expressions_and_compact_codes() {
+        for query in [
+            "25 BRL to USD",
+            "10usd to brl",
+            "1,250.50EUR to USD",
+            "100k * 2 + 500 brl to usd",
+            "100kbrl to usd",
+            "(25 + 15) * 2 usd to brl",
+            "2 * (3 + 4)EUR to brl",
+            "  10% of 200\tEUR  TO\u{2003} brl ",
+            "pi eur to brl",
+        ] {
+            assert!(currency_hint(query), "{query}");
+        }
+
+        for query in [
+            "brl to usd",
+            "25 dollars to usd",
+            "25brl to €",
+            "25b€ to USD",
+            "25 brl in usd",
+            "25 brl to usdx",
+            "25 kbrl to usd",
+        ] {
+            assert!(!currency_hint(query), "{query}");
+        }
     }
 
     #[test]
