@@ -1,6 +1,6 @@
 [package]
 name = "rayslash"
-version = "0.2.21"
+version = "0.2.22"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -14,6 +14,7 @@ arboard.workspace = true
 dirs.workspace = true
 glow.workspace = true
 image.workspace = true
+image-extras = { version = "0.1.1", default-features = false, features = ["xpm"] }
 nucleo-matcher.workspace = true
 notify.workspace = true
 rayslash-core = { path = "../rayslash-core" }

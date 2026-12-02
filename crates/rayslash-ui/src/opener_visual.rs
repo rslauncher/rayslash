@@ -8,7 +8,7 @@ use slint::Color;
 
 use crate::{
     AppChoiceItem, AppWindow,
-    icon_raster::{ALTERNATE_OPENER_ICON_EDGE, SETTINGS_APP_CHOICE_ICON_EDGE},
+    icon_raster::{ALTERNATE_OPENER_ICON_EDGE, SETTINGS_APP_CHOICE_ICON_EDGE, decode_bitmap},
     result_items::{IconImageCache, load_icon_image},
 };
 use slint::ComponentHandle;
@@ -259,7 +259,7 @@ fn svg_accent_color(path: &Path) -> Option<Color> {
 }
 
 fn raster_accent_color(path: &Path) -> Option<Color> {
-    let image = image::open(path).ok()?.thumbnail(32, 32).to_rgb8();
+    let image = decode_bitmap(path)?.thumbnail(32, 32).to_rgb8();
     let mut colors = image
         .pixels()
         .map(|pixel| (pixel[0], pixel[1], pixel[2]))

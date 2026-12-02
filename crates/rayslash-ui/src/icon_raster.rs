@@ -1,5 +1,6 @@
-use std::{path::Path, sync::OnceLock};
+use std::{io::Read, path::Path, sync::OnceLock};
 
+use image::ImageDecoder;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 pub(crate) const MAX_BITMAP_ICON_EDGE: u32 = 256;
@@ -10,6 +11,7 @@ pub(crate) const SETTINGS_FAVICON_EDGE: u32 = 28;
 pub(crate) const SETTINGS_APP_CHOICE_ICON_EDGE: u32 = 22;
 
 const MAX_DECODE_ALLOC_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_XPM_FILE_BYTES: u64 = 8 * 1024 * 1024;
 // Keep at least 4x oversampling before the final Lanczos3 pass so oversized
 // 512-1024px icons avoid large temporary f32 buffers without losing detail.
 const PRESHRINK_OVERSAMPLE_FACTOR: u32 = 4;
@@ -30,15 +32,29 @@ pub(crate) fn load_image(path: &Path, logical_edge: u32, scale_factor: f32) -> O
 }
 
 pub(crate) fn load_bitmap_at_physical_edge(path: &Path, physical_edge: u32) -> Option<Image> {
+    let source = decode_bitmap(path)?.into_rgba8();
+    Some(to_slint_image(source, physical_edge))
+}
+
+pub(crate) fn decode_bitmap(path: &Path) -> Option<image::DynamicImage> {
     let mut reader = image::ImageReader::open(path)
         .ok()?
         .with_guessed_format()
         .ok()?;
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(MAX_DECODE_ALLOC_BYTES);
+    if reader.format().is_none()
+        && path
+            .extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case("xpm"))
+    {
+        let source = reader.into_inner().take(MAX_XPM_FILE_BYTES);
+        let mut decoder = image_extras::xpm::XpmDecoder::new(source).ok()?;
+        decoder.set_limits(limits).ok()?;
+        return image::DynamicImage::from_decoder(decoder).ok();
+    }
     reader.limits(limits);
-    let source = reader.decode().ok()?.into_rgba8();
-    Some(to_slint_image(source, physical_edge))
+    reader.decode().ok()
 }
 
 fn to_slint_image(source: image::RgbaImage, physical_edge: u32) -> Image {
@@ -350,5 +366,36 @@ mod tests {
         let loaded = load_image(&path, RESULT_APP_ICON_EDGE, 1.5).unwrap();
         assert_eq!((loaded.size().width, loaded.size().height), (60, 60));
         fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn xpm_icons_preserve_transparency_and_scale_like_other_bitmaps() {
+        let path = std::env::temp_dir().join(format!(
+            "rayslash-icon-{}-{}.XPM",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos(),
+        ));
+        let source = r##"/* XPM */
+static char * sample[] = {
+"2 1 2 3",
+"    c None",
+".   c #CD3018",
+"   .  "
+};
+"##;
+        fs::write(&path, source).unwrap();
+        let decoded = decode_bitmap(&path).unwrap().into_rgba8();
+        assert_eq!(decoded.dimensions(), (2, 1));
+        assert_eq!(decoded.get_pixel(0, 0)[3], 0);
+        assert_eq!(decoded.get_pixel(1, 0).0, [205, 48, 24, 255]);
+        let scaled = load_image(&path, RESULT_APP_ICON_EDGE, 1.5).unwrap();
+        assert_eq!((scaled.size().width, scaled.size().height), (60, 30));
+
+        fs::write(&path, source.replace("2 1 2 3", "65536 65536 2 3")).unwrap();
+        assert!(decode_bitmap(&path).is_none());
+        fs::remove_file(&path).unwrap();
     }
 }
