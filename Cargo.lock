@@ -2588,6 +2588,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "image-extras"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "60d02eb2c9ccbbab470538fce34c7bc3be7b4e59268e65a3171367b296cdb842"
+dependencies = [
+ "image",
+]
+
+[[package]]
 name = "image-webp"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4260,12 +4269,13 @@ dependencies = [
 
 [[package]]
 name = "rayslash"
-version = "0.2.21"
+version = "0.2.22"
 dependencies = [
  "arboard",
  "dirs",
  "glow",
  "image",
+ "image-extras",
  "notify",
  "nucleo-matcher",
  "rayslash-core",
@@ -4282,7 +4292,7 @@ dependencies = [
 
 [[package]]
 name = "rayslash-core"
-version = "0.2.21"
+version = "0.2.22"
 dependencies = [
  "base64",
  "chrono",

@@ -145,3 +145,27 @@ fn resolve_desktop_icon_checks_pixmaps_style_directories() {
         None
     );
 }
+
+#[test]
+fn resolve_desktop_icon_supports_xpm_paths_and_theme_names() {
+    let dir = TempDir::new("rayslash-icons-xpm");
+    let xpm = dir
+        .write("hicolor/128x128/apps/example.xpm", "/* XPM */")
+        .expect("write XPM icon");
+    let dirs = [dir.path().to_path_buf()];
+
+    assert_eq!(
+        resolve_desktop_icon_in_dirs(xpm.to_str().expect("utf-8 path"), &[]),
+        Some(xpm.clone())
+    );
+    assert_eq!(
+        resolve_desktop_icon_in_dirs("example.xpm", &dirs),
+        Some(xpm.clone())
+    );
+    assert_eq!(resolve_desktop_icon_in_dirs("example", &dirs), Some(xpm));
+
+    let png = dir
+        .write("hicolor/128x128/apps/example.png", "not a real png")
+        .expect("write PNG icon");
+    assert_eq!(resolve_desktop_icon_in_dirs("example", &dirs), Some(png));
+}

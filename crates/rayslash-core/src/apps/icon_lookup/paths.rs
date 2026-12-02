@@ -144,7 +144,7 @@ fn icon_candidate_file_names(icon: &str) -> Vec<String> {
         return vec![icon.to_owned()];
     }
 
-    ["svg", "svgz", "png", "jpg", "jpeg"]
+    ["svg", "svgz", "png", "jpg", "jpeg", "xpm"]
         .into_iter()
         .map(|extension| format!("{icon}.{extension}"))
         .collect()
@@ -205,7 +205,7 @@ fn is_supported_icon_extension(extension: &std::ffi::OsStr) -> bool {
     extension.to_str().is_some_and(|extension| {
         matches!(
             extension.to_ascii_lowercase().as_str(),
-            "svg" | "svgz" | "png" | "jpg" | "jpeg"
+            "svg" | "svgz" | "png" | "jpg" | "jpeg" | "xpm"
         )
     })
 }

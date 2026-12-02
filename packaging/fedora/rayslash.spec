@@ -8,7 +8,7 @@
 %endif
 
 Name:           rayslash
-Version:        0.2.21
+Version:        0.2.22
 Release:        1%{?dist}
 Summary:        Fast native Linux desktop launcher
 %global         module_host_version 0.1.4
@@ -99,6 +99,10 @@ test -x %{buildroot}%{_libexecdir}/rayslash/rayslash-module-compiler
 %{_metainfodir}/dev.rayan6ms.rayslash.metainfo.xml
 
 %changelog
+* Wed Dec 02 2026 RaySlash contributors - 0.2.22-1
+- Load XPM desktop icons, including the Albion Online launcher icon.
+- Increase the outer window radius from 14 to 16 pixels.
+
 * Wed Dec 02 2026 RaySlash contributors - 0.2.21-1
 - Route arithmetic expressions to the Currency module.
 - Allow network-enabled modules to return cached results after an HTTP timeout.
