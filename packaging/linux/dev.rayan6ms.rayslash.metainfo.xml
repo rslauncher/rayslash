@@ -30,6 +30,11 @@
   </categories>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.2.21" date="2026-12-02">
+      <description>
+        <p>Support arithmetic in currency conversion queries with the updated Currency module and allow cached exchange rates to appear when a network request times out.</p>
+      </description>
+    </release>
     <release version="0.2.20" date="2026-11-26">
       <description>
         <p>Render sharp app, opener, picker, and favicon icons by pre-filtering rasters at exact physical display pixels in linear premultiplied light, preferring scalable SVGs and high-resolution icon theme assets, enabling JPEG icon decoding, and refreshing scaled icons cleanly across HiDPI changes.</p>

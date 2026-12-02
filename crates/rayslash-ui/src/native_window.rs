@@ -75,9 +75,10 @@ mod tests {
     use crate::AppWindow;
     use slint::{
         ComponentHandle, Timer,
+        platform::{Key, WindowEvent},
         winit_030::{SlintEvent, WinitWindowAccessor},
     };
-    use std::time::Duration;
+    use std::{cell::RefCell, rc::Rc, time::Duration};
     use winit::platform::wayland::EventLoopBuilderExtWayland;
 
     #[test]
@@ -107,6 +108,56 @@ mod tests {
         let loss = focus.update(second, false).unwrap();
         assert!(!focus.is_current_loss(first, loss));
         assert!(focus.is_current_loss(second, loss));
+    }
+
+    #[test]
+    #[ignore = "requires a running Wayland or X11 display"]
+    fn search_shortcuts_replace_and_clear_the_query() {
+        let mut builder = winit::event_loop::EventLoop::<SlintEvent>::with_user_event();
+        builder.with_any_thread(true);
+        crate::renderer::configure_backend(slint::BackendSelector::new())
+            .with_winit_event_loop_builder(builder)
+            .select()
+            .unwrap();
+
+        let ui = AppWindow::new().unwrap();
+        let edits = Rc::new(RefCell::new(Vec::new()));
+        ui.on_query_changed({
+            let edits = edits.clone();
+            move |query| edits.borrow_mut().push(query)
+        });
+        ui.show().unwrap();
+        ui.set_launcher_visible(true);
+        Timer::single_shot(Duration::from_millis(100), || {
+            slint::quit_event_loop().unwrap()
+        });
+        slint::run_event_loop_until_quit().unwrap();
+        ui.invoke_focus_search();
+        ui.window()
+            .dispatch_event(WindowEvent::WindowActiveChanged(true));
+        let press = |text| ui.window().dispatch_event(WindowEvent::KeyPressed { text });
+        let release = |text| {
+            ui.window()
+                .dispatch_event(WindowEvent::KeyReleased { text })
+        };
+
+        press("abc".into());
+        assert_eq!(ui.get_query_text(), "abc");
+        press(Key::Control.into());
+        press("a".into());
+        release("a".into());
+        release(Key::Control.into());
+        press(Key::Backspace.into());
+        assert!(ui.get_query_text().is_empty());
+
+        press("abcd".into());
+        press(Key::Shift.into());
+        press(Key::LeftArrow.into());
+        press(Key::LeftArrow.into());
+        release(Key::Shift.into());
+        press("z".into());
+        assert_eq!(ui.get_query_text(), "abz");
+        assert_eq!(edits.borrow().as_slice(), ["abc", "", "abcd", "abz"]);
     }
 
     #[test]

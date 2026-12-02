@@ -8,7 +8,7 @@
 %endif
 
 Name:           rayslash
-Version:        0.2.20
+Version:        0.2.21
 Release:        1%{?dist}
 Summary:        Fast native Linux desktop launcher
 %global         module_host_version 0.1.4
@@ -99,6 +99,10 @@ test -x %{buildroot}%{_libexecdir}/rayslash/rayslash-module-compiler
 %{_metainfodir}/dev.rayan6ms.rayslash.metainfo.xml
 
 %changelog
+* Wed Dec 02 2026 RaySlash contributors - 0.2.21-1
+- Route arithmetic expressions to the Currency module.
+- Allow network-enabled modules to return cached results after an HTTP timeout.
+
 * Thu Nov 26 2026 RaySlash contributors - 0.2.20-1
 - Pre-filter raster app, opener, picker, and favicon icons in linear premultiplied light at exact physical display pixels.
 - Prefer scalable SVGs and high-resolution theme icons over low-resolution bitmaps and enable JPEG icon decoding.
